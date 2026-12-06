@@ -32,13 +32,13 @@
                 <c:forEach var="p" items="${patients}">
                     <tr>
                         <td>
-                            <div class="personne">
+                            <a class="personne" href="${ctx}/patients/fiche?id=${p.id}">
                                 <span class="avatar">${p.initiales}</span>
                                 <div>
                                     <div class="personne-nom"><c:out value="${p.nomComplet}"/></div>
                                     <div class="personne-email"><c:out value="${p.email}"/></div>
                                 </div>
-                            </div>
+                            </a>
                         </td>
                         <td>
                             <div>${p.dateNaissanceAffichee}</div>
@@ -53,6 +53,7 @@
                         <td class="discret"><c:out value="${p.telephone}"/></td>
                         <td>
                             <div class="actions">
+                                <a class="bouton secondaire petit" href="${ctx}/patients/fiche?id=${p.id}">Fiche</a>
                                 <a class="bouton secondaire petit" href="${ctx}/patients/modifier?id=${p.id}">Modifier</a>
                                 <form class="en-ligne" action="${ctx}/patients/supprimer" method="post"
                                       onsubmit="return confirm('Supprimer ce patient ?');">

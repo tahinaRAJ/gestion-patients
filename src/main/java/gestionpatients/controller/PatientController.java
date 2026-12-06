@@ -3,10 +3,13 @@ package gestionpatients.controller;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
+
 import dev.framework.annotation.Auth;
 import dev.framework.annotation.Controller;
 import dev.framework.annotation.Rest;
 import dev.framework.annotation.UrlMapping;
+import dev.framework.util.Injection;
 import dev.framework.util.ViewUtil;
 import gestionpatients.dto.PatientDto;
 import gestionpatients.entity.Personne;
@@ -15,7 +18,7 @@ import gestionpatients.service.PersonneService;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Patients : CRUD reserve aux medecins et API JSON.
+ * Patients : CRUD reserve aux medecins, fiche et API JSON.
  *
  *   GET  /patients                -> liste
  *   GET  /patients/nouveau        -> formulaire vide
@@ -23,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
  *   GET  /patients/modifier?id=   -> formulaire pre-rempli
  *   POST /patients/modifier       -> mise a jour
  *   POST /patients/supprimer      -> suppression (id dans le formulaire)
+ *   GET  /patients/fiche?id=      -> fiche du patient avec son QR code (URL contenue dans le QR)
  *   GET  /patients/api            -> getAll   : tous les patients en JSON (public)
  *   GET  /patients/api/find?id=   -> findById : un patient en JSON (public, 404 si absent)
  *
@@ -32,9 +36,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class PatientController {
 
     private final PersonneService personneService;
+    private final String cdnUrl;
 
-    public PatientController(PersonneService personneService) {
+    public PatientController(PersonneService personneService, @Value("${cdn.url}") String cdnUrl) {
         this.personneService = personneService;
+        this.cdnUrl = cdnUrl;
     }
 
     @UrlMapping(value = "/api", method = "GET")
@@ -52,6 +58,28 @@ public class PatientController {
                     response.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     return Map.of("erreur", "Patient introuvable : " + id);
                 });
+    }
+
+    /**
+     * Fiche d'un patient, ouverte en scannant son QR code.
+     * Un medecin voit toutes les fiches ; un patient ne voit que la sienne.
+     */
+    @UrlMapping(value = "/fiche", method = "GET")
+    @Auth
+    public ViewUtil fiche(Long id, Injection session) {
+        boolean medecin = Role.MEDECIN.equals(session.getSessionAttribute("role"));
+        boolean luiMeme = id != null && id.equals(session.getSessionAttribute("userId"));
+        if (!medecin && !luiMeme) {
+            return Vues.redirection("/personnes");
+        }
+        return personneService.trouverPatient(id)
+                .map(p -> {
+                    ViewUtil vue = Vues.vue("patient-fiche");
+                    Vues.ajouter(vue, "patient", p);
+                    Vues.ajouter(vue, "qrcode", cdnUrl + "/patient/" + p.getId() + "/qrcode/" + p.getId() + "-qrcode.jpeg");
+                    return vue;
+                })
+                .orElseGet(() -> Vues.redirection(medecin ? "/patients" : "/personnes"));
     }
 
     @UrlMapping(method = "GET")

@@ -101,13 +101,13 @@
                     <c:forEach var="p" items="${patients}">
                         <tr>
                             <td>
-                                <div class="personne">
+                                <a class="personne" href="${ctx}/patients/fiche?id=${p.id}">
                                     <span class="avatar">${p.initiales}</span>
                                     <div>
                                         <div class="personne-nom"><c:out value="${p.nomComplet}"/></div>
                                         <div class="personne-email"><c:out value="${p.email}"/></div>
                                     </div>
-                                </div>
+                                </a>
                             </td>
                             <td>
                                 <div>${p.dateNaissanceAffichee}</div>
