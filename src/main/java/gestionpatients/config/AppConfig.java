@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 @ComponentScan(basePackages = "gestionpatients")
 @EnableJpaRepositories(basePackages = "gestionpatients.repository")
 @EnableTransactionManagement
-@PropertySource("classpath:db.properties")
+@PropertySource({ "classpath:db.properties", "classpath:app.properties" })
 public class AppConfig {
 
     @Value("${db.driver}")

@@ -1,5 +1,6 @@
 package gestionpatients.service;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -26,13 +27,15 @@ public class PersonneService {
     private final RoleRepository roleRepository;
     private final SexeRepository sexeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final QrCodeService qrCodeService;
 
     public PersonneService(PersonneRepository personneRepository, RoleRepository roleRepository,
-            SexeRepository sexeRepository, PasswordEncoder passwordEncoder) {
+            SexeRepository sexeRepository, PasswordEncoder passwordEncoder, QrCodeService qrCodeService) {
         this.personneRepository = personneRepository;
         this.roleRepository = roleRepository;
         this.sexeRepository = sexeRepository;
         this.passwordEncoder = passwordEncoder;
+        this.qrCodeService = qrCodeService;
     }
 
     /** La personne dont l'email et le mot de passe correspondent, sinon vide. */
@@ -86,7 +89,9 @@ public class PersonneService {
             throw new IllegalArgumentException("Cet email est deja utilise.");
         }
         patient.setMotDePasse(passwordEncoder.encode(patient.getMotDePasse()));
-        return personneRepository.save(patient);
+        Personne enregistre = personneRepository.save(patient);
+        genererQrCode(enregistre);
+        return enregistre;
     }
 
     /**
@@ -121,14 +126,37 @@ public class PersonneService {
 
     @Transactional
     public void supprimerPatient(Long id) {
-        trouverPatient(id).ifPresent(personneRepository::delete);
+        trouverPatient(id).ifPresent(patient -> {
+            personneRepository.delete(patient);
+            try {
+                qrCodeService.supprimer(patient.getId());
+            } catch (IOException e) {
+                System.err.println("[QRCODE] Suppression impossible pour le patient " + patient.getId() + " : " + e.getMessage());
+            }
+        });
     }
 
     /** Ajoute une personne deja complete (mot de passe en clair, hache ici). Utilise pour les donnees initiales. */
     @Transactional
     public Personne creer(Personne personne, String motDePasse) {
         personne.setMotDePasse(passwordEncoder.encode(motDePasse));
-        return personneRepository.save(personne);
+        Personne enregistre = personneRepository.save(personne);
+        if (enregistre.getRole() != null && Role.PATIENT.equals(enregistre.getRole().getLibelle())) {
+            genererQrCode(enregistre);
+        }
+        return enregistre;
+    }
+
+    /**
+     * Un echec (dossier du CDN absent ou non accessible en ecriture...) n'annule pas l'ajout du patient :
+     * il est seulement signale, et le programme qrcode-generator permet de regenerer les QR codes.
+     */
+    private void genererQrCode(Personne patient) {
+        try {
+            System.out.println("[QRCODE] " + qrCodeService.generer(patient.getId()));
+        } catch (Exception e) {
+            System.err.println("[QRCODE] Generation impossible pour le patient " + patient.getId() + " : " + e.getMessage());
+        }
     }
 
     public boolean aucunePersonne() {
