@@ -1,15 +1,21 @@
 package gestionpatients.controller;
 
+import java.util.List;
+import java.util.Map;
+
 import dev.framework.annotation.Auth;
 import dev.framework.annotation.Controller;
+import dev.framework.annotation.Rest;
 import dev.framework.annotation.UrlMapping;
 import dev.framework.util.ViewUtil;
+import gestionpatients.dto.PatientDto;
 import gestionpatients.entity.Personne;
 import gestionpatients.entity.Role;
 import gestionpatients.service.PersonneService;
+import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * CRUD des patients, reserve aux medecins.
+ * Patients : CRUD reserve aux medecins et API JSON.
  *
  *   GET  /patients                -> liste
  *   GET  /patients/nouveau        -> formulaire vide
@@ -17,6 +23,8 @@ import gestionpatients.service.PersonneService;
  *   GET  /patients/modifier?id=   -> formulaire pre-rempli
  *   POST /patients/modifier       -> mise a jour
  *   POST /patients/supprimer      -> suppression (id dans le formulaire)
+ *   GET  /patients/api            -> getAll   : tous les patients en JSON (public)
+ *   GET  /patients/api/find?id=   -> findById : un patient en JSON (public, 404 si absent)
  *
  * Le parametre "Personne patient" est rempli par BindParam depuis les champs du formulaire.
  */
@@ -27,6 +35,23 @@ public class PatientController {
 
     public PatientController(PersonneService personneService) {
         this.personneService = personneService;
+    }
+
+    @UrlMapping(value = "/api", method = "GET")
+    @Rest
+    public List<PatientDto> getAll() {
+        return personneService.listerParRole(Role.PATIENT).stream().map(PatientDto::depuis).toList();
+    }
+
+    @UrlMapping(value = "/api/find", method = "GET")
+    @Rest
+    public Object findById(Long id, HttpServletResponse response) {
+        return personneService.trouverPatient(id)
+                .<Object>map(PatientDto::depuis)
+                .orElseGet(() -> {
+                    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                    return Map.of("erreur", "Patient introuvable : " + id);
+                });
     }
 
     @UrlMapping(method = "GET")
