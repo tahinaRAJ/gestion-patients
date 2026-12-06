@@ -52,6 +52,13 @@
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
 
+		<!-- QR code genere a l'ajout d'un patient (meme bibliotheque que qrcode-generator) -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>3.5.3</version>
+		</dependency>
+
 		<!-- JSTL pour les vues JSP (<c:forEach>, <c:out>, ...) -->
 		<dependency>
 			<groupId>jakarta.servlet.jsp.jstl</groupId>
